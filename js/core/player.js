@@ -246,6 +246,11 @@
     return null;
   };
 
+  // Personnages par défaut (ni choix enregistré, ni « default: » dans le cours) : tirés au hasard, une fois par
+  // chargement de page (stable pendant la session, l'aperçu du Studio ne change pas à chaque frappe), pour que
+  // la diversité du catalogue se voie au lieu de toujours ouvrir sur le même personnage.
+  var CAST_START = Math.floor(Math.random() * 1000);
+
   Player.prototype.loadCast = function () {
     var saved = MLS.store.get(this.courseKey + '.cast', null) || MLS.store.get('cast', {}) || {};
     var self = this, used = {};
@@ -256,7 +261,7 @@
       if (!self.charById(id)) id = r.defaultId && self.charById(r.defaultId) ? r.defaultId : null;
       if (!id) {
         for (var k = 0; k < chars.length; k++) {
-          var c = chars[(i * 3 + k) % chars.length];
+          var c = chars[(CAST_START + i * 5 + k) % chars.length];
           if (!used[c.id]) { id = c.id; break; }
         }
       }
