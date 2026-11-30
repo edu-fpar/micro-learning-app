@@ -127,7 +127,7 @@ js/formats/         Built-in slide formats
 js/studio/, js/lab/ Authoring interfaces, ZIP writer, exporter, sample courses
 assets/characters/  Character set (SVG per expression) + catalog.js
 vendor/             Bootstrap 5.3, Bootstrap Icons 1.11, marked 12 (all local)
-tools/              Optional Node scripts (course index, avatar generator)
+tools/              Optional Node scripts (course index, avatar generator, captures.mjs: every screenshot in 3 languages → docs/captures/)
 ```
 
 ## Tech stack
