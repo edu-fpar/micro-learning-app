@@ -3,8 +3,8 @@
 //   node tools/captures.mjs                 → docs/captures/<lang>/<nom>.png (1200 × 630, format des aperçus réseaux sociaux)
 //   node tools/captures.mjs --taille 1280x800 --site http://localhost/edu-fpar/micro-learning-app/
 //
-// Rien n'est changé dans l'appli : le guide et le pair sont choisis dans le navigateur de capture (localStorage
-// mls.cast), avec un duo différent par langue. Le cours est le cours exemple du Studio (js/studio/sample*.js),
+// Rien n'est changé dans l'appli : le guide et le pair (DUOS, un par capture) sont choisis dans le navigateur (localStorage
+// mls.cast). Le cours est le cours exemple du Studio (js/studio/sample*.js),
 // passé à view.html dans l'adresse. Les captures se font sur le site en ligne par défaut (pousser avant).
 // Besoin : puppeteer-core (cherché ici, sinon dans artifacts/pdf-page-turner) et Edge ou Chrome installé.
 import fs from 'node:fs';
@@ -19,8 +19,17 @@ const SITE = arg('site', 'https://edu-fpar.github.io/micro-learning-app/');
 const [W, H] = arg('taille', '1200x630').split('x').map(Number);
 const OUT = path.resolve(APP, arg('sortie', 'docs/captures'));
 
-// Duos guide / pair par langue (identifiants de assets/characters/catalog.js)
-const CAST = { fr: { mentor: 'lucas', peer: 'mei' }, en: { mentor: 'fatou', peer: 'tom' }, es: { mentor: 'karan', peer: 'ines' } };
+// Duos guide / pair (identifiants de assets/characters/catalog.js), un nouveau à chaque capture, dans l'ordre :
+// la diversité du catalogue doit se voir d'une image à l'autre (femmes et hommes, jeunes et seniors, origines,
+// handicaps), avec une majorité de guides femmes. Amina n'ouvre pas la série (c'est déjà le guide par défaut).
+const DUOS = [
+  { mentor: 'ines', peer: 'tom' }, { mentor: 'fatou', peer: 'jose' }, { mentor: 'karan', peer: 'lea' },
+  { mentor: 'mei', peer: 'malik' }, { mentor: 'amina', peer: 'lucas' }, { mentor: 'jose', peer: 'mei' },
+  { mentor: 'lea', peer: 'noah' }, { mentor: 'sam', peer: 'fatou' }, { mentor: 'malik', peer: 'amina' },
+  { mentor: 'fatou', peer: 'tom' }, { mentor: 'noah', peer: 'ines' }, { mentor: 'mei', peer: 'karan' },
+  { mentor: 'ines', peer: 'sam' }, { mentor: 'tom', peer: 'lea' },
+];
+let n = 0;
 
 // Slides du cours exemple (0 = première slide) et ce qu'on fait avant la capture
 const PLAN = [
@@ -58,25 +67,26 @@ const browser = await puppeteer.launch({ executablePath: NAV, headless: 'new', d
 try {
   for (const lang of ['fr', 'en', 'es']) {
     const dir = path.join(OUT, lang); fs.mkdirSync(dir, { recursive: true });
-    const ctx = await browser.createBrowserContext();
-    const p = await ctx.newPage();
-    await p.goto(SITE + 'docs/', { waitUntil: 'domcontentloaded' });   // même origine : on prépare le stockage
-    await p.evaluate((c, l) => { localStorage.clear(); localStorage.setItem('mls.cast', JSON.stringify(c)); localStorage.setItem('mls.ui.lang', JSON.stringify(l)); }, CAST[lang], lang);
-    await p.goto(SITE + 'view.html?lang=' + lang + '#md=' + encodeURIComponent(MD[lang]), { waitUntil: 'networkidle0' });
-    await pause(1500);
-    await p.screenshot({ path: path.join(dir, '00-accueil.png') });
-    await clic(p, '[data-w="start"]');
-    let ici = 0;
-    for (const etape of PLAN) {
-      while (ici < etape.slide) { await p.keyboard.press('ArrowRight'); ici++; await pause(250); }
-      await pause(1600);
-      if (etape.faire) await etape.faire(p);
+    for (const etape of [{ nom: '00-accueil', slide: -1 }, ...PLAN]) {
+      const duo = DUOS[n++ % DUOS.length];   // un duo différent à chaque capture
+      const ctx = await browser.createBrowserContext();
+      const p = await ctx.newPage();
+      await p.goto(SITE + 'docs/', { waitUntil: 'domcontentloaded' });   // même origine : on prépare le stockage
+      await p.evaluate((c, l) => { localStorage.clear(); localStorage.setItem('mls.cast', JSON.stringify(c)); localStorage.setItem('mls.ui.lang', JSON.stringify(l)); }, duo, lang);
+      await p.goto(SITE + 'view.html?lang=' + lang + '#md=' + encodeURIComponent(MD[lang]), { waitUntil: 'networkidle0' });
+      await pause(1500);
+      if (etape.slide >= 0) {
+        await clic(p, '[data-w="start"]');
+        for (let i = 0; i < etape.slide; i++) { await p.keyboard.press('ArrowRight'); await pause(250); }
+        await pause(1600);
+        if (etape.faire) await etape.faire(p);
+      }
       await p.evaluate(() => { if (document.activeElement) document.activeElement.blur(); });
       await pause(400);
       await p.screenshot({ path: path.join(dir, etape.nom + '.png') });
-      console.log(lang, etape.nom);
+      console.log(lang, etape.nom, duo.mentor + ' + ' + duo.peer);
+      await ctx.close();
     }
-    await ctx.close();
   }
 } finally { await browser.close(); }
 console.log('→', OUT);
